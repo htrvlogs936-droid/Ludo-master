@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ludo Master</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101827;color:#fff;font-family:Arial,sans-serif;text-align:center;padding:18px}
+h1{color:#ffd34d;margin:8px 0}p{color:#cbd5e1}.board{width:min(92vw,440px);aspect-ratio:1;margin:18px auto;background:#fff;display:grid;grid-template:repeat(15,1fr)/repeat(15,1fr);border:5px solid #fff;border-radius:8px;overflow:hidden;box-shadow:0 8px 30px #0008}
+.cell{border:1px solid #d1d5db;display:flex;align-items:center;justify-content:center;font-size:clamp(8px,2.6vw,14px);color:#111}
+.red{background:#ef4444}.green{background:#22c55e}.yellow{background:#facc15}.blue{background:#3b82f6}
+.home{grid-area:span 6/span 6;display:grid;place-items:center;font-weight:bold;color:#111}
+.center{grid-area:span 3/span 3;background:conic-gradient(#22c55e 0 25%,#facc15 0 50%,#3b82f6 0 75%,#ef4444 0)}
+.controls{display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap}
+button{border:0;border-radius:12px;padding:13px 22px;font-size:17px;font-weight:bold;background:#fbbf24;color:#111}
+#die{font-size:30px;background:#fff;color:#111;border-radius:12px;padding:10px 18px;min-width:60px}
+#status{font-weight:bold;color:#fde68a}
+.note{font-size:13px;color:#94a3b8;max-width:440px;margin:16px auto}
+</style>
+</head>
+<body>
+<h1>🎲 Ludo Master</h1>
+<p>Classic Ludo-style board demo</p>
+<div class="board" id="board"></div>
+<div class="controls"><div id="die">⚄</div><button id="roll">Roll Dice</button></div>
+<p id="status">Red player's turn</p>
+<p class="note">This is an offline demo board. Online multiplayer, rooms and server connection will be added in a later step.</p>
+<script>
+const b=document.getElementById('board');
+for(let r=0;r<15;r++)for(let c=0;c<15;c++){
+ const d=document.createElement('div');d.className='cell';
+ if(r<6&&c<6)d.classList.add('red');
+ else if(r<6&&c>8)d.classList.add('green');
+ else if(r>8&&c<6)d.classList.add('blue');
+ else if(r>8&&c>8)d.classList.add('yellow');
+ if((r===6&&c>=1&&c<=5)||(c===6&&r>=1&&r<=5))d.style.background='#fee2e2';
+ if((r===6&&c>=9&&c<=13)||(c===8&&r>=1&&r<=5))d.style.background='#dcfce7';
+ if((r===8&&c>=1&&c<=5)||(c===6&&r>=9&&r<=13))d.style.background='#dbeafe';
+ if((r===8&&c>=9&&c<=13)||(c===8&&r>=9&&r<=13))d.style.background='#fef9c3';
+ if(r>=6&&r<=8&&c>=6&&c<=8){d.className='cell center';}
+ if((r===1||r===4)&&(c===1||c===4)||(r===1||r===4)&&(c===10||c===13)||(r===10||r===13)&&(c===1||c===4)||(r===10||r===13)&&(c===10||c===13)){
+  d.textContent='●';d.style.fontSize='22px';d.style.color='#fff';
+ }
+ b.appendChild(d);
+}
+const faces=['⚀','⚁','⚂','⚃','⚄','⚅'];let turn=0;
+const names=['Red','Green','Yellow','Blue'];
+document.getElementById('roll').onclick=()=>{
+ const n=Math.floor(Math.random()*6);document.getElementById('die').textContent=faces[n];
+ document.getElementById('status').textContent=names[turn]+' player rolled '+(n+1)+(n===5?' — roll again!':'');
+ if(n!==5)turn=(turn+1)%4;
+};
+</script>
+</body></html>
