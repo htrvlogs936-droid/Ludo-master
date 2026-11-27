@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ludo Master — Online Rooms</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1023;color:#f8f8ff;font:15px system-ui;padding:20px}
+main{max-width:760px;margin:auto}.card{background:#171e39;border:1px solid #ffffff20;border-radius:18px;padding:20px;margin:14px 0}
+h1{font-size:28px}h2{font-size:18px}.muted{color:#aab2d0;font-size:13px}input,select,button{width:100%;padding:12px;border-radius:10px;margin:6px 0;background:#0e142b;border:1px solid #ffffff30;color:white;font:inherit}
+button{background:#8b65f5;border:0;font-weight:800}button.secondary{background:#283252;border:1px solid #ffffff30}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#roomCode{font-size:32px;letter-spacing:5px;font-weight:900;color:#b69dff}#players div,.msg{padding:10px;background:#0e142b;border-radius:9px;margin:7px 0;font-size:13px}
+#chatLog{height:180px;overflow:auto}.hidden{display:none}.status{color:#9de6c1;min-height:22px;font-size:13px}
+@media(max-width:520px){.row{grid-template-columns:1fr}body{padding:12px}}
+</style>
+</head>
+<body><main>
+<h1>🎲 LUDO <span style="color:#b69dff">MASTER</span></h1>
+<p class="muted">Online Room System — Multiplayer starter</p>
+<section class="card" id="entry">
+<h2>रूम बनाएँ या Join करें</h2>
+<input id="name" maxlength="18" placeholder="आपका खिलाड़ी नाम">
+<div class="row"><select id="capacity"><option value="4">4 Players</option><option value="2">2 Players</option></select><button id="create">Create Room</button></div>
+<div class="row"><input id="code" inputmode="numeric" maxlength="6" placeholder="6 digit Room Code"><button id="join" class="secondary">Join Room</button></div>
+<p class="muted">दोस्तों को Room Code भेजें। सभी को इसी वेबसाइट के ऑनलाइन सर्वर पर जुड़ना होगा।</p>
+</section>
+<section class="card hidden" id="lobby">
+<div class="muted">YOUR ROOM CODE</div><div id="roomCode">------</div>
+<button class="secondary" id="copy">Copy Room Code</button>
+<h2>Players</h2><div id="players"></div>
+<p id="roomStatus" class="muted"></p>
+<button id="start">Start Game (Host)</button>
+</section>
+<section class="card hidden" id="game">
+<h2>🎲 Live Game Events</h2><p id="turn" class="status">Waiting…</p>
+<div class="row"><button id="roll">Roll Dice</button><button id="move" class="secondary">Confirm Token Move</button></div>
+<p class="muted">यह कनेक्शन टेस्ट और multiplayer event prototype है; इसे आपके Ludo board के validated move rules से जोड़ना अगला integration step है।</p>
+</section>
+<section class="card hidden" id="chat">
+<h2>💬 Room Chat</h2><div id="chatLog"></div>
+<div class="row"><input id="message" maxlength="160" placeholder="संदेश लिखें"><button id="send">Send</button></div>
+</section>
+<p class="status" id="status" aria-live="polite">Server से कनेक्ट हो रहा है…</p>
+</main>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket=io();let room=null,isHost=false,lastDice=null;
+const $=id=>document.getElementById(id),show=(id,on)=>$(id).classList.toggle('hidden',!on),status=t=>$('status').textContent=t;
+socket.on('connect',()=>status('Server connected. Room बनाएँ या join करें।'));
+socket.on('connect_error',()=>status('Server connection नहीं हुआ। पहले Node.js server चालू करें।'));
+function render(r){room=r;show('lobby',true);show('chat',true);$('roomCode').textContent=r.code;$('players').innerHTML=r.players.map((p,i)=>`<div>${i+1}. ${escapeHtml(p.name)} ${p.id===r.hostId?'👑 Host':''}</div>`).join('');$('roomStatus').textContent=`${r.players.length}/${r.maxPlayers} players · ${r.status}`;isHost=r.hostId===socket.id;$('start').disabled=!isHost||r.players.length!==r.maxPlayers;if(r.status==='playing')show('game',true);}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+$('create').onclick=()=>socket.emit('room:create',{name:$('name').value,maxPlayers:$('capacity').value},r=>{if(!r.ok)return status(r.error);show('entry',false);render(r.room);status('Room बन गया। Code दोस्तों को भेजें।');});
+$('join').onclick=()=>socket.emit('room:join',{name:$('name').value,code:$('code').value},r=>{if(!r.ok)return status(r.error);show('entry',false);render(r.room);status('आप रूम में शामिल हो गए।');});
+$('copy').onclick=()=>navigator.clipboard?.writeText(room.code).then(()=>status('Room code copied!')).catch(()=>status('Room code को दबाकर copy करें: '+room.code));
+$('start').onclick=()=>socket.emit('game:start',{},r=>status(r.ok?'गेम शुरू!':r.error));
+$('roll').onclick=()=>socket.emit('game:roll',{},r=>{if(!r.ok)status(r.error);});
+$('move').onclick=()=>socket.emit('game:move',{tokenIndex:0},r=>{if(!r.ok)status(r.error);});
+$('send').onclick=()=>{let m=$('message').value.trim();if(!m)return;socket.emit('chat:send',m,r=>{if(!r.ok)status(r.error);else $('message').value='';});};
+$('message').addEventListener('keydown',e=>{if(e.key==='Enter')$('send').click();});
+socket.on('room:update',render);
+socket.on('system:message',m=>addChat('System',m));
+socket.on('chat:message',m=>addChat(m.name,m.text));
+socket.on('game:event',e=>{if(e.type==='started'){show('game',true);$('turn').textContent='Game started! First player turn.';}if(e.type==='dice'){$('turn').textContent=`${e.playerId===socket.id?'आपने':'किसी खिलाड़ी ने'} ${e.value} निकाला।`;lastDice=e.value;}if(e.type==='move'){$('turn').textContent=`चाल पूरी। अगली बारी ${e.nextPlayerId===socket.id?'आपकी':'दूसरे खिलाड़ी की'} है।`;lastDice=null;}});
+function addChat(name,text){let d=document.createElement('div');d.className='msg';d.textContent=name+': '+text;$('chatLog').appendChild(d);$('chatLog').scrollTop=99999;}
+</script></body></html>
